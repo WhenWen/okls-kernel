@@ -93,25 +93,17 @@ With roots every k-th update, the time is the average over k updates.
 All runs: 3,030 steps, seed 408, 8 × H100.
 Step time is the whole training step. Muon's step takes 0.1928 seconds.
 
-| Setting | Loss | Step time vs Muon |
-|---|---|---|
-| Muon | 3.0227 | 1.000 × |
-| OKLS, original defaults, bf16x3 | 3.0193 | 1.142 × |
-| OKLS, stable settings, bf16x3 | 3.0027 | 1.131 × |
-| OKLS, stable, TF32, 7-step roots | 3.0058 | 1.097 × |
-| + roots every 2nd update | 3.0035 | 1.058 × |
-| + 6-step roots instead of 7 | 3.0035 | 1.050 × |
-| OKLS, recommended settings | 3.0034 | 1.037 × |
+![Final loss and step time of each setting](docs/okls-full-runs.png)
 
-- The speed options change the loss by 0.0007 to 0.0031. That is about the size of the noise.
-- "Stable settings" are explained in [Stability options](#stability-options).
-
-![Final loss against step time for each setting](docs/okls-speed-loss.png)
-
-- Each dot is one row of the table. Gray is Muon. Orange is the recommended OKLS setting.
-- Down is better loss. Left is faster.
-- The dashed line is Muon's loss. Every OKLS setting is below it.
-- To redraw it: `python scripts/plot_speed_loss.py docs/okls-speed-loss`.
+- Left: final held-out loss. The black line is Muon. The shaded band is the noise between two runs of one setting.
+- Right: how much longer each training step takes than Muon's.
+- Dark blue is the recommended setting.
+- Rows starting with "+" add one change to the row above.
+- The stable OKLS settings beat Muon by 0.017 to 0.020. That is far more than the noise.
+- The original defaults beat Muon by only 0.0034.
+- Compared with "OKLS, stable, bf16x3", the speed options change the loss by 0.0007 to 0.0031. That is about the size of the noise.
+- "Stable" settings are explained in [Stability options](#stability-options).
+- To redraw it: `python scripts/plot_full_runs.py docs/okls-full-runs`.
 
 ## Install
 
