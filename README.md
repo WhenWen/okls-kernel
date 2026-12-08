@@ -206,6 +206,15 @@ noise.
   higher.
 - The train-loss gaps at equal time pair different steps, so they carry batch noise (the ± is its standard error).
 
+![Train loss of OKLS and the Muon baseline at equal wall-clock time](docs/okls-equal-time.png)
+
+Train loss at equal wall-clock time (top) and the gap between the two runs at the same fraction of the budget
+(bottom; below zero means OKLS is ahead). Curves are centred moving averages over 2% of the run; the legends give the
+final Paloma. `scripts/plot_equal_time.py` redraws this figure from the public W&B runs. Both baseline runs were
+restarted from step 0 after an outage, so their curves hold a first attempt (same configuration and seed) up to
+about step 1,900–2,400 and the finishing attempt after; the final learning-rate decay and the final Paloma are the
+finishing attempt's.
+
 ## Tests
 
 ```bash
@@ -239,19 +248,20 @@ the full optimizer update in the training harness.
 
 ## Reproducibility
 
-Run ids of the training runs and benchmarks above (W&B project `marin-community/belay-wn`):
+W&B runs of the training runs above (project `marin-community/belay-wn`, public):
 
-| result | run |
+| result | W&B run |
 |---|---|
-| Muon baseline, 3030 steps, s408 | r14007 |
-| Muon baseline, 10767 steps, s8 | r14006 |
-| OKLS release defaults, bf16x3 | r14085 |
-| OKLS stable, bf16x3 | r14293 |
-| OKLS stable, TF32, 7-step roots | r14338 |
-| + roots every 2nd update | r14339 |
-| 6-step roots, roots every 2nd update | r14357 |
-| recommended (roots every 3rd update) | r14358 |
-| equal time, 3030-step setting | r14365 |
-| equal time, 10767-step setting | r14373 |
-| stability diagnostics | okls-diag4 to okls-diag7 (GB200, 800 steps) |
-| update-time benchmarks | r14053 (H100), r14238 (H100), r14100 and r14233 (GB200), r14382 (GB200) |
+| Muon baseline, 3030 steps, s408 | [r14007](https://wandb.ai/marin-community/belay-wn/runs/bs-r14007-d512-softcap-tld-hlw-speedrun-m1-r1-i2-82843-tair-ff58) |
+| Muon baseline, 10767 steps, s8 | [r14006](https://wandb.ai/marin-community/belay-wn/runs/bs-r14006-d512-softcap-tld-hlw-d512-m1-r1-i2-82843-tair-a220b6c3-copy) |
+| OKLS release defaults, bf16x3 | [r14085](https://wandb.ai/marin-community/belay-wn/runs/bs-r14085-d512-softcap-tld-hlw-speedrun-m1-r1-i2-82843-tair-ff58) |
+| OKLS stable, bf16x3 | [r14293](https://wandb.ai/marin-community/belay-wn/runs/bs-r14293-d512-softcap-tld-hlw-speedrun-m1-r1-i2-82843-tair-ff58) |
+| OKLS stable, TF32, 7-step roots | [r14338](https://wandb.ai/marin-community/belay-wn/runs/bs-r14338-d512-softcap-tld-hlw-speedrun-m1-r1-i2-8284-1207102547) |
+| + roots every 2nd update | [r14339](https://wandb.ai/marin-community/belay-wn/runs/bs-r14339-d512-softcap-tld-hlw-speedrun-m1-r1-i2-8284-1207105300) |
+| 6-step roots, roots every 2nd update | [r14357](https://wandb.ai/marin-community/belay-wn/runs/bs-r14357-d512-softcap-tld-hlw-speedrun-m1-r1-i2-8284-1207135221) |
+| recommended (roots every 3rd update) | [r14358](https://wandb.ai/marin-community/belay-wn/runs/bs-r14358-d512-softcap-tld-hlw-speedrun-m1-r1-i2-8284-1207141210) |
+| equal time, 3030-step setting | [r14365](https://wandb.ai/marin-community/belay-wn/runs/bs-r14365-d512-softcap-tld-hlw-speedrun-m1-r1-i2-8284-1207143153) |
+| equal time, 10767-step setting | [r14373](https://wandb.ai/marin-community/belay-wn/runs/bs-r14373-d512-softcap-tld-hlw-d512-m1-r1-i2-82843-ta-1207154253) |
+
+Other runs: stability diagnostics okls-diag4 to okls-diag7 (GB200, 800 steps); update-time benchmarks r14053 and
+r14238 (H100), r14100, r14233 and r14382 (GB200).
