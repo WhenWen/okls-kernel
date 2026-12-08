@@ -10,7 +10,6 @@ Fast Online KL-Shampoo (OKLS) for JAX.
 - With the recommended settings, a training step takes 3.7% longer than with a tuned Muon optimizer.
 - Given the same training time, OKLS reaches a lower held-out loss than Muon (see [Results](#results)).
 - This is an independent implementation, written from the published equations (see [Credits](#credits)).
-- License: Apache-2.0.
 
 ## Contents
 
@@ -25,6 +24,7 @@ Fast Online KL-Shampoo (OKLS) for JAX.
 9. [Benchmark](#benchmark)
 10. [Reproducibility](#reproducibility)
 11. [Credits](#credits)
+12. [License](#license)
 
 ## Results
 
@@ -81,10 +81,11 @@ Lower is better.
 | OKLS, this package | 63.9 ms | 60.5 ms |
 | + bf16x3 matrix products | 61.0 ms | 58.8 ms |
 | + TF32 matrix products, 7-step roots | 47.5 ms | 45.9 ms |
-| + roots every 2nd update | about 41 ms | 41.4 ms |
-| + roots every 3rd update (recommended) | see the next table | 38.9 ms |
+| + roots every 2nd update | — | 41.4 ms |
+| + roots every 3rd update (recommended) | — | 38.9 ms |
 
 Each "+" row changes one thing from the row above.
+A dash (—) means not measured on H100.
 With roots every k-th update, the time is the average over k updates.
 
 ### Full training runs
@@ -104,6 +105,13 @@ Step time is the whole training step. Muon's step takes 0.1928 seconds.
 
 - The speed options change the loss by 0.0007 to 0.0031. That is about the size of the noise.
 - "Stable settings" are explained in [Stability options](#stability-options).
+
+![Final loss against step time for each setting](docs/okls-speed-loss.png)
+
+- Each dot is one row of the table. Gray is Muon. Orange is the recommended OKLS setting.
+- Down is better loss. Left is faster.
+- The dashed line is Muon's loss. Every OKLS setting is below it.
+- To redraw it: `python scripts/plot_speed_loss.py docs/okls-speed-loss`.
 
 ## Install
 
@@ -202,20 +210,20 @@ In language-model training, the original settings can turn OKLS into plain norma
 
 Short runs: 800 of 3,030 steps, on 4 GB200 GPUs.
 
-| Setting | Share of ε in the factor | Typical condition number | Train loss, steps 600–799 |
+| Setting | Share of ε in the factor (0 = no ε) | Typical condition number | Train loss, steps 600–799 |
 |---|---|---|---|
-| ε 1e-9 (original default) | 0.025 | 10^3.3 | 2.547 |
+| ε 1e-9 (original default) | 0.025 | $10^{3.3}$ | 2.547 |
 | ε 1e-7 | 0.97 | about 1 | 2.722 |
 | ε 1e-5 | 1.00 | about 1 | 3.638 |
-| β2 0.98 | 0.71 | 10^0.6 | 2.868 |
-| `eps=0, eps_rel=0.03` | — | 10^2.6 | 2.544 |
-| `eps=0, eps_rel=0.03`, β2 0.98 | — | 10^2.3 | 2.762 |
-| `eps=0, eps_rel=0.03, warm_ridge=0` | — | 10^2.6 | 2.509 |
-| `eps=0, eps_rel=0.03, warm_ridge=0`, β2 0.98 | — | 10^2.5 | 2.514 |
+| β2 0.98 | 0.71 | $10^{0.6}$ | 2.868 |
+| `eps=0, eps_rel=0.03` | 0 | $10^{2.6}$ | 2.544 |
+| `eps=0, eps_rel=0.03`, β2 0.98 | 0 | $10^{2.3}$ | 2.762 |
+| `eps=0, eps_rel=0.03, warm_ridge=0` | 0 | $10^{2.6}$ | 2.509 |
+| `eps=0, eps_rel=0.03, warm_ridge=0`, β2 0.98 | 0 | $10^{2.5}$ | 2.514 |
 
 - A condition number near 1 means the preconditioner does nothing.
 - The last two rows fix both problems. They have the lowest loss.
-- They also work from the first step. At step 50 the typical condition number is 10^3, against 10^1.2 with the original defaults.
+- They also work from the first step. At step 50 the typical condition number is $10^{3}$, against $10^{1.2}$ with the original defaults.
 
 ### The options
 
@@ -240,47 +248,68 @@ This section is for readers who want the equations.
 
 ### Symbols
 
-- G: the gradient of one weight matrix, size m × n.
-- M: momentum.
-- S_a (m × m) and S_b (n × n): the two factors.
-- P_a and P_b: their inverse square roots.
-- D: the output direction.
-- β1, β2: decay rates. ε: a small number.
+- $G$: the gradient of one weight matrix, of size $m \times n$.
+- $M$: the momentum.
+- $S_a$ ($m \times m$) and $S_b$ ($n \times n$): the two factors.
+- $P_a$ and $P_b$: their inverse square roots.
+- $D$: the output direction.
+- $\beta_1$ and $\beta_2$: decay rates. $\varepsilon$: a small number.
 
 ### One step
 
+Momentum, with Nesterov:
+
+```math
+M \leftarrow \beta_1 M + (1 - \beta_1) G, \qquad N = (1 - \beta_1) G + \beta_1 M
 ```
-first nonzero gradient:  S_a = sqrt(m / (n |G|²)) G Gᵀ + (|S_a|_F / sqrt(m) + ε) I    (same for S_b);  P = S^-1/2
-M  <- β1 M + (1 - β1) G
-N  =  (1 - β1) G + β1 M                                  (Nesterov)
-S_a <- β2 S_a + (1 - β2)/n (G P_b)(G P_b)ᵀ + ε I           (uses the previous roots)
-S_b <- β2 S_b + (1 - β2)/m (P_a G)ᵀ(P_a G) + ε I
-P_a, P_b <- S_a^-1/2, S_b^-1/2                           (see "Inverse roots")
-D = P_a N P_b
+
+Factors. These use the roots from the previous step:
+
+```math
+S_a \leftarrow \beta_2 S_a + \frac{1 - \beta_2}{n} (G P_b)(G P_b)^\top + \varepsilon I
+```
+
+```math
+S_b \leftarrow \beta_2 S_b + \frac{1 - \beta_2}{m} (P_a G)^\top (P_a G) + \varepsilon I
+```
+
+Roots (see [Inverse roots](#inverse-roots)) and the direction:
+
+```math
+P_a = S_a^{-1/2}, \qquad P_b = S_b^{-1/2}, \qquad D = P_a N P_b
 ```
 
 ### The first nonzero gradient
 
-- Each matrix starts on its first nonzero gradient. Until then it returns D = 0.
+On its first nonzero gradient, each matrix starts its factors like this (and the same way for $S_b$):
+
+```math
+S_0 = \sqrt{\frac{m}{n \|G\|_F^2}} \, G G^\top, \qquad S_a = S_0 + \left( r \, \frac{\|S_0\|_F}{\sqrt{m}} + \varepsilon \right) I
+```
+
+- $r$ is `warm_ridge` (default 1).
+- Until then, the matrix returns $D = 0$.
 - Why: an expert can get no tokens, so its first gradient can be exactly zero.
-- Starting from that zero gradient would give S = εI and roots that are not finite.
+- Starting from that zero gradient would give $S = \varepsilon I$ and roots that are not finite.
 
 ### Inverse roots
 
 The code is in `cans.py`.
 
-1. Find L, an upper bound on the largest eigenvalue of S.
-2. Start with Y = S / L and Z = I.
-3. Repeat for each step k:
-   - X = Z Y
-   - p(X) = a_k + b_k X
-   - Y ← Y p(X)
-   - Z ← p(X) Z
-4. The root is Z / sqrt(L).
+1. Find $L$, an upper bound on the largest eigenvalue of $S$.
+2. Start with $Y = S / L$ and $Z = I$.
+3. Repeat for each step $k$:
+
+```math
+X = Z Y, \qquad p_k(X) = a_k I + b_k X, \qquad Y \leftarrow Y \, p_k(X), \qquad Z \leftarrow p_k(X) \, Z
+```
+
+4. The root is $S^{-1/2} \approx Z / \sqrt{L}$.
 
 How the steps are chosen:
-- Each schedule `CANS_SCHEDULES[δ]` picks a and b for every step.
-- Each step is as good as possible on the range left by the steps before it. The first range is [δ, 1].
+
+- Each schedule `CANS_SCHEDULES[δ]` picks $a_k$ and $b_k$ for every step.
+- Each step is as good as possible on the range left by the steps before it. The first range is $[\delta, 1]$.
 - It stops when every eigenvalue is within 0.001 of 1.
 
 | δ | Steps |
@@ -291,7 +320,7 @@ How the steps are chosen:
 | 1e-5 | 9 |
 | 1e-6 (default) | 10 |
 
-- Eigenvalues below δ × L do not fully converge. Their root is capped, which acts like extra damping.
+- Eigenvalues below $\delta L$ do not fully converge. Their root is capped, which acts like extra damping.
 - The matrix products run on fp16 copies, added up in fp32. Or they run in TF32.
 
 ## Tests
@@ -363,3 +392,7 @@ It builds on:
   - Doing same-shape blocks in one batch.
   - Scaling by an upper bound on the largest eigenvalue.
 - The eigenvalue bound combines two classical bounds: Wolkowicz–Styan (1980) and Collatz–Wielandt.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
