@@ -210,10 +210,7 @@ noise.
 
 Train loss at equal wall-clock time (top) and the gap between the two runs at the same fraction of the budget
 (bottom; below zero means OKLS is ahead). Curves are centred moving averages over 2% of the run; the legends give the
-final Paloma. `scripts/plot_equal_time.py` redraws this figure from the public W&B runs. Both baseline runs were
-restarted from step 0 after an outage, so their curves hold a first attempt (same configuration and seed) up to
-about step 1,900–2,400 and the finishing attempt after; the final learning-rate decay and the final Paloma are the
-finishing attempt's.
+final Paloma. `scripts/plot_equal_time.py` redraws this figure from the public W&B runs.
 
 ## Tests
 
